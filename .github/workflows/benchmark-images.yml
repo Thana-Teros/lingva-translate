@@ -1,0 +1,66 @@
+name: Compare container resource use
+on:
+  push:
+    branches: [benchmark/images-pr8]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the two images
+        run: |
+          docker build -t lingva-full .
+          docker build --build-arg WITH_WHISPER=0 --build-arg WITH_OPENVINO=0 --build-arg WITH_PIPER=0 -t lingva-lean .
+          docker image inspect lingva-full lingva-lean --format '{{.RepoTags}} compressed={{.Size}} bytes'
+          echo "Unpacked image sizes"
+          docker image ls --no-trunc --format '{{.Repository}} {{.Size}}' | grep '^lingva-'
+          echo "Full image layers"
+          docker history --no-trunc --format '{{.Size}} {{.CreatedBy}}' lingva-full
+          echo "Lean image layers"
+          docker history --no-trunc --format '{{.Size}} {{.CreatedBy}}' lingva-lean
+      - name: Prepare identical models
+        run: |
+          docker volume create benchmark-seed
+          docker run --rm -v benchmark-seed:/home/libretranslate/.local --entrypoint /bin/sh lingva-full -c 'chown 1032:1032 /home/libretranslate/.local && gosu libretranslate env HOME=/home/libretranslate LT_LOAD_ONLY=en,fr /app/venv/bin/python /opt/lingva/scripts/prepare-libretranslate.py'
+          docker volume create benchmark-full
+          docker volume create benchmark-lean
+          for target in benchmark-full benchmark-lean; do
+            docker run --rm -v benchmark-seed:/source:ro -v "$target":/target --entrypoint /bin/sh lingva-full -c 'cp -a /source/. /target/ && chown 1032:1032 /target'
+          done
+          docker run --rm -v benchmark-seed:/data --entrypoint /bin/sh lingva-full -c 'du -sh /data'
+      - name: Measure startup and translation
+        run: |
+          set -euo pipefail
+          echo "Runner hardware"
+          nproc
+          free -m
+          for round in 1 2; do
+            if [ "$round" = 1 ]; then variants="full lean"; else variants="lean full"; fi
+            for variant in $variants; do
+              name="bench-$variant"
+              docker run -d --name "$name" --network none -v "benchmark-$variant":/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr -e LINGVA_DICTIONARY_MODE=off -e LINGVA_OFFLINE=1 -e LINGVA_NLLB=0 -e LINGVA_PIPER=0 -e LINGVA_AUDIO_MODE=off -e NEXT_PUBLIC_LINGVA_MANAGER=0 "lingva-$variant"
+              start=$(date +%s%3N)
+              ready=0
+              for i in $(seq 1 360); do
+                if docker exec "$name" curl -fsS http://127.0.0.1:3000/ >/dev/null 2>&1; then ready=1; break; fi
+                if [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then docker logs "$name"; exit 1; fi
+                sleep 1
+              done
+              test "$ready" = 1 || exit 1
+              echo "RESULT startup round=$round variant=$variant ms=$(($(date +%s%3N)-start))"
+              echo "RESULT idle round=$round variant=$variant $(docker stats --no-stream --format 'cpu={{.CPUPerc}} memory={{.MemUsage}} block={{.BlockIO}}' "$name")"
+              docker exec "$name" curl -fsS -X POST -H 'Content-Type: application/json' -d '{"source":"en","target":"fr","text":"Warmup request."}' http://127.0.0.1:3000/api/local >/dev/null
+              for i in $(seq 1 20); do
+                result=$(docker exec "$name" curl -fsS -o /tmp/bench-response -w '%{time_total}' -X POST -H 'Content-Type: application/json' -d "{\"source\":\"en\",\"target\":\"fr\",\"text\":\"The train number $i leaves the station at midnight.\"}" http://127.0.0.1:3000/api/local)
+                echo "RESULT latency round=$round variant=$variant seconds=$result"
+              done
+              echo "RESULT after round=$round variant=$variant $(docker stats --no-stream --format 'cpu={{.CPUPerc}} memory={{.MemUsage}} block={{.BlockIO}}' "$name")"
+              docker ps -s --filter "name=$name" --format 'RESULT writable {{.Names}} {{.Size}}'
+              docker stop "$name" >/dev/null
+              docker rm "$name" >/dev/null
+            done
+          done
