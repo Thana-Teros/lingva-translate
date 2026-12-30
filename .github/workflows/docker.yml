@@ -3,7 +3,7 @@ name: Test and publish Docker image
 on:
   push:
     tags: ['v*']
-    branches: ['integration/balrog57']
+    branches: ['integration/balrog57', 'integration/pr8']
   workflow_dispatch:
 
 permissions:
@@ -74,6 +74,33 @@ jobs:
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"query":"{ translation(source: \"en\", target: \"fr\", query: \"happy\") { source { dictionary { provider source } definitions { type list { definition } } audio } target { audio } } }"}' http://127.0.0.1:3000/api/graphql | jq -e '.data.translation.source.dictionary.provider == "local" and (.data.translation.source.audio | length > 1000) and (.data.translation.target.audio | length > 1000)'
           curl -fsS -A Googlebot http://127.0.0.1:3000/en/fr/happy -o /tmp/lingva-dictionary.html
           grep -Eq 'aria-label="(Dictionary|Dictionnaire)"' /tmp/lingva-dictionary.html
+      - name: Compare optional local AI runtimes
+        if: github.ref == 'refs/heads/integration/pr8'
+        run: |
+          docker build --build-arg WITH_WHISPER=0 --build-arg WITH_OPENVINO=0 --build-arg WITH_PIPER=0 -t lingva-lean .
+          echo 'Image size in bytes'
+          docker image inspect lingva-under-test lingva-lean --format '{{.RepoTags}} {{.Size}}'
+          started=$(date +%s)
+          docker run -d --name lingva-lean-test -p 127.0.0.1:3001:3000 -v lingva-test-models:/home/libretranslate/.local -e site_domain=localhost -e LT_LOAD_ONLY=en,fr,de,es -e LINGVA_DICTIONARY_MODE=off -e LINGVA_NLLB=0 -e LINGVA_PIPER=0 lingva-lean
+          for i in $(seq 1 240); do
+            if curl -fsS http://127.0.0.1:3001/ > /dev/null; then break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' lingva-lean-test)" != true ]; then docker logs lingva-lean-test; exit 1; fi
+            sleep 5
+          done
+          curl -fsS http://127.0.0.1:3001/ >/dev/null
+          echo "Lean container readiness seconds: $(($(date +%s) - started))"
+          echo 'Idle CPU, memory, network and block I/O (snapshot)'
+          docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} MEM={{.MemUsage}} NET={{.NetIO}} BLOCK={{.BlockIO}}' lingva-test lingva-lean-test
+          for port in 3000 3001; do
+            echo "Warm LibreTranslate request durations seconds for port $port"
+            for i in $(seq 1 5); do
+              curl -fsS -o /dev/null -w '%{time_total}\n' -X POST -H 'Content-Type: application/json' -d '{"source":"en","target":"fr","text":"The train leaves at midnight."}' "http://127.0.0.1:$port/api/local"
+            done
+          done
+          echo 'After translations'
+          docker stats --no-stream --format '{{.Name}} CPU={{.CPUPerc}} MEM={{.MemUsage}} NET={{.NetIO}} BLOCK={{.BlockIO}}' lingva-test lingva-lean-test
+          docker ps -s --filter name=lingva-test --filter name=lingva-lean-test
+          docker stop lingva-lean-test
       - name: Verify Wiktionary mode using the same image and persisted volume
         run: |
           docker stop lingva-test
@@ -108,16 +135,18 @@ jobs:
           docker logs lingva-wiki || true
           docker logs lingva-offline || true
       - name: Publish tested image
-        if: success() && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/integration/balrog57')
+        if: success() && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/integration/balrog57' || github.ref == 'refs/heads/integration/pr8')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           version=$(docker run --rm --entrypoint node lingva-under-test -p 'require("./package.json").version')
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if [[ "$GITHUB_REF" == refs/heads/integration/balrog57 ]]; then
-            docker tag lingva-under-test "$image:integration-balrog57"
-            docker push "$image:integration-balrog57"
+          if [[ "$GITHUB_REF" == refs/heads/integration/balrog57 || "$GITHUB_REF" == refs/heads/integration/pr8 ]]; then
+            tag=integration-balrog57
+            if [[ "$GITHUB_REF" == refs/heads/integration/pr8 ]]; then tag=integration-pr8; fi
+            docker tag lingva-under-test "$image:$tag"
+            docker push "$image:$tag"
           else
             docker tag lingva-under-test "$image:$version"
             docker tag lingva-under-test "$image:latest"

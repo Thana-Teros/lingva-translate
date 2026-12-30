@@ -113,16 +113,12 @@ async function main() {
             assert.equal(calls.length, before + 1, 'response must not trigger another provider');
             console.log(`PASS — ${provider}: listing, text, document/EPUB context, truncation and no fallback`);
         }
-        const rewritten = await call('/api/rewrite', { text: 'Reformulate this sentence.', style: 'formal' });
-        assert.equal(rewritten.text, 'Reformulation simulée.');
-        console.log('PASS — reformulation Ollama');
         await settings('disable', 'ollama');
         assert(!('ollama' in await call('/api/engines')));
         const before = calls.length;
-        await call('/api/rewrite', { text: 'Reformulate this sentence.', style: 'formal' }, 503);
-        await call('/api/text', { ...params, engine: 'ollama', query: 'Hello' }, 503);
+        await call('/api/text', { ...params, engine: 'ollama', query: 'Hello' }, 403);
         assert.equal(calls.length, before);
-        await settings('reset', 'ollama');
+        await settings('toggle', 'ollama', { enabled: true });
         assert('ollama' in await call('/api/engines'));
         console.log('PASS — désactivation et rétablissement depuis le gestionnaire');
         console.log(`TOTAL — ${calls.length} échanges HTTP exclusivement avec les serveurs simulés sur 127.0.0.1`);

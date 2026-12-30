@@ -72,6 +72,26 @@ it("validates server limits and only persists known fields", async () => {
     if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
 });
 
+it("checks only the configured local dictionaries before enabling offline mode", async () => {
+    const { saveServer, runningSettings } = await import("../utils/serverSettings");
+    const { mkdirSync, writeFileSync } = await import("fs");
+    const previous = { ...process.env };
+    try {
+        process.env.LINGVA_DICTIONARY_DIR = join(dir, "dictionaries");
+        process.env.LINGVA_DICTIONARY_LANGUAGES = "de,es";
+        process.env.LINGVA_DICTIONARY_MODE = "local";
+        const values = { ...runningSettings(), LINGVA_OFFLINE: 1 };
+        mkdirSync(process.env.LINGVA_DICTIONARY_DIR, { recursive: true });
+        writeFileSync(join(process.env.LINGVA_DICTIONARY_DIR, "de.sqlite3"), "fixture");
+        expect(() => saveServer(values)).toThrow("Missing dictionaries");
+        writeFileSync(join(process.env.LINGVA_DICTIONARY_DIR, "es.sqlite3"), "fixture");
+        expect(() => saveServer(values)).not.toThrow();
+        process.env.LINGVA_DICTIONARY_MODE = "off";
+        process.env.LINGVA_DICTIONARY_LANGUAGES = "missing";
+        expect(() => saveServer(values)).not.toThrow();
+    } finally { process.env = previous; }
+});
+
 it("keeps credentials on toggle and protects the last active engine", async () => {
     await request({ ...profile, action: "save" });
     const toggle = (id: string, enabled: boolean) => request({ action: "toggle", id, enabled });

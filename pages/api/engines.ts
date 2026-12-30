@@ -23,7 +23,7 @@ export default async function list(req: NextApiRequest, res: NextApiResponse) {
     const whisper = flags.audio ? Object.keys(installedModels()) : [];
     flags.audio = whisper.length > 0;
     flags.speech = flags.speech && process.env.LINGVA_AUDIO_MODE !== "off";
-    flags.dictionary = flags.dictionary && flags.libretranslate && process.env.LINGVA_DICTIONARY_MODE !== "off";
+    flags.dictionary = flags.dictionary && process.env.LINGVA_DICTIONARY_MODE !== "off";
     res.setHeader("X-Lingva-Options", JSON.stringify(flags));
     res.setHeader("X-Lingva-Whisper", whisper.join(","));
     for (const entry of await nllbAvailable()) if (flags[entry.engine]) available[entry.engine] = entry.name;
