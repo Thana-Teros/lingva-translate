@@ -6,6 +6,7 @@ import { offline } from "./translationEngines";
 import { LangCode } from "lingva-scraper";
 import { enrichTranslation } from "lingva-scraper/dist/server";
 import { translationWithAudio } from "./translationResponse";
+import { queueLLM } from "./llmQueue";
 
 export async function generate(engine: string, text: string, source: string, target: string,
     context: string, signal: AbortSignal) {
@@ -46,14 +47,18 @@ export async function llmResponse(res: NextApiResponse, engine: string, text: st
         return res.status(400).json({ error: "Contexte ou moteur invalide." });
     const job = new AbortController();
     const cancel = () => job.abort();
-    const timer = setTimeout(cancel, 115000);
     res.once("close", cancel);
     try {
         const parts = splitPassages(text, passageLimit(engine));
         let translation = "";
         for (const part of parts) {
             if (!/\p{L}/u.test(part)) { translation += part; continue; }
-            const result = await generate(engine, part.trim(), source, target, useContext ? (context + translation).slice(-800) : "", job.signal);
+            const result = await queueLLM(job.signal, async () => {
+                const timeout = setTimeout(cancel, 115000);
+                try {
+                    return await generate(engine, part.trim(), source, target, useContext ? (context + translation).slice(-800) : "", job.signal);
+                } finally { clearTimeout(timeout); }
+            });
             translation += part.replace(part.trim(), () => result);
         }
         if (withDetails) {
@@ -64,7 +69,6 @@ export async function llmResponse(res: NextApiResponse, engine: string, text: st
     } catch {
         return res.status(502).json({ error: "Traduction incomplète ou moteur indisponible. Vérifiez le modèle et la connexion." });
     } finally {
-        clearTimeout(timer);
         res.removeListener("close", cancel);
     }
 }

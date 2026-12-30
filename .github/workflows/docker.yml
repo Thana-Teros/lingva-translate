@@ -3,7 +3,7 @@ name: Test and publish Docker image
 on:
   push:
     tags: ['v*']
-    branches: ['integration/balrog57', 'integration/pr8']
+    branches: ['integration/balrog57', 'integration/pr8', 'test/ameliorations-balrog']
   workflow_dispatch:
 
 permissions:
@@ -11,6 +11,21 @@ permissions:
   packages: write
 
 jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - name: Report known dependency advisories
+        run: |
+          yarn audit --groups dependencies --level high --json > dependency-audit.jsonl || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit
+          path: dependency-audit.jsonl
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 45

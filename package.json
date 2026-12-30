@@ -2,6 +2,9 @@
   "name": "lingva-translate",
   "version": "0.4.0-integration.1",
   "private": true,
+  "resolutions": {
+    "@types/react": "18.2.21"
+  },
   "scripts": {
     "dev": "next dev",
     "debug": "NODE_OPTIONS='--inspect' next dev",
@@ -24,7 +27,7 @@
     "framer-motion": "^6",
     "graphql": "^15.8.0",
     "lingva-scraper": "file:vendor/lingva-scraper-1.4.0-integration.2.tgz",
-    "next": "12.1.6",
+    "next": "15.5.31",
     "next-pwa": "^5.4.4",
     "nextjs-cors": "^2.1.0",
     "react": "18.2.0",
@@ -39,16 +42,17 @@
     "@testing-library/user-event": "^14.2.0",
     "@types/jest": "^28.1.1",
     "@types/node": "^17.0.43",
-    "@types/react": "^18.0.12",
+    "@types/react": "18.2.21",
+    "@types/react-dom": "18.2.7",
     "babel-eslint": "^10.1.0",
     "cypress": "^10.1.0",
-    "eslint": "^8.17.0",
-    "eslint-config-next": "^12.1.6",
+    "eslint": "8.57.1",
+    "eslint-config-next": "15.5.31",
     "eslint-plugin-cypress": "^2.12.1",
     "jest": "^28.1.1",
     "jest-environment-jsdom": "^28.1.1",
     "ts-node": "^10.8.1",
-    "typescript": "^4.7.3",
+    "typescript": "4.9.5",
     "wait-on": "^6.0.1"
   },
   "eslintConfig": {

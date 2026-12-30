@@ -12,7 +12,7 @@ async function send(url: string, body: BodyInit, type: string, signal: AbortSign
     const cancel = () => request.abort();
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     signal.addEventListener("abort", cancel, { once: true });
-    const timer = setTimeout(cancel, url === "/api/transcribe" || url.startsWith("/api/transcribe?") ? 190000 : 130000);
+    const timer = setTimeout(cancel, url === "/api/transcribe" || url.startsWith("/api/transcribe?") ? 190000 : 900000);
     try {
         const response = await fetch(url, { method: "POST", cache: "no-store", body, signal: request.signal, headers: { "Content-Type": type } });
         const data = await response.json().catch(() => null);

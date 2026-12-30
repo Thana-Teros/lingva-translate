@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "es5",
+    "target": "es2018",
     "lib": [
       "dom",
       "dom.iterable",
@@ -20,7 +20,16 @@
     "incremental": true,
     "baseUrl": "./",
     "paths": {
-      "@*": ["*"]
+      "@components/*": ["components/*"],
+      "@hooks/*": ["hooks/*"],
+      "@mocks/*": ["mocks/*"],
+      "@pages/*": ["pages/*"],
+      "@public/*": ["public/*"],
+      "@tests/*": ["tests/*"],
+      "@utils/*": ["utils/*"],
+      "@theme": ["theme"],
+      "@components": ["components/index"],
+      "@hooks": ["hooks/index"]
     }
   },
   "include": [

@@ -7,10 +7,8 @@ const fullTargets = (targets: Record<string, string>) =>
 import { isNllb, nllbVersions } from "@utils/nllbVersions";
 import nllbCodes from "@utils/nllbLanguages.json";
 import { textLimit, requestTooLarge, requestSizeError, REQUEST_BYTES } from "@utils/limits";
-import BookTranslation from "@components/BookTranslation";
 import { Button, Wrap, Text, Select, FormLabel } from "@chakra-ui/react";
 import { FaRegFileAlt, FaMicrophone, FaBookOpen } from "react-icons/fa";
-import LocalDocument from "@components/LocalDocument";
 import { useRef, useState, useCallback, useEffect, useReducer } from "react";
 import { GetStaticPaths, GetStaticProps, NextPage } from "next";
 import { useRouter } from "next/router";
@@ -41,6 +39,8 @@ import { localGetItem, localSetItem } from "@utils/storage";
 import { translationProvider } from "lingva-scraper/dist/providers";
 
 const AutoTranslateButton = dynamic(() => import("@components/AutoTranslateButton"), { ssr: false });
+const BookTranslation = dynamic(() => import("@components/BookTranslation"), { ssr: false });
+const LocalDocument = dynamic(() => import("@components/LocalDocument"), { ssr: false });
 
 export enum ResponseType {
     SUCCESS,
@@ -143,8 +143,9 @@ const Page: NextPage<Props> = (props) => {
         };
     }, [props]);
     const [mode, setMode] = useState(0);
+    const [visitedModes, setVisitedModes] = useState<number[]>([]);
     useEffect(() => {
-        if (window.location.hash === "#dictation") setMode(2);
+        if (window.location.hash === "#dictation") { setVisitedModes([2]); setMode(2); }
     }, []);
     const [bookEngine, setBookEngine] = useState<string>();
     const [bookLanguages, bookDispatch] = useReducer(langReducer, initialState);
@@ -161,6 +162,7 @@ const Page: NextPage<Props> = (props) => {
     const activeEngine = catalogReady && (flags[selectedEngine] === false ||
         (selectedEngine !== "libretranslate" && !models[selectedEngine])) ? fallback : selectedEngine;
     function openMode(index: number) {
+        setVisitedModes(current => current.includes(index) ? current : [...current, index]);
         if ((index === 3 && bookEngine === undefined) || (index === 1 && documentEngine === undefined)) {
             const setInitialEngine = index === 3 ? setBookEngine : setDocumentEngine;
             const init = index === 3 ? bookDispatch : documentDispatch;
@@ -548,7 +550,7 @@ const Page: NextPage<Props> = (props) => {
                         pronunciation={fullTarget(target) ? pronunciation.translation : undefined}
                     />
                 </Stack>
-                {[1, 2].map(index => flags[index === 1 ? "files" : "audio"] !== false && <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
+                {[1, 2].map(index => visitedModes.includes(index) && flags[index === 1 ? "files" : "audio"] !== false && <div key={index} hidden={mode !== index} style={{ width: "100%" }}>
                     <LocalDocument automatic={!manualExternal && flags.automatic !== false} speechEnabled={flags.speech !== false} revision={revisions[index === 1 ? documentEngine ?? engine : engine]}
                         engineControl={index === 2 && mode === 2 && props.type === ResponseType.HOME && props.local && <div>
                             <FormLabel htmlFor="voice-engine" m={0} minH={6} fontSize="sm">{t("Moteur")}</FormLabel>
