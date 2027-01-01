@@ -1,47 +1,33 @@
 import { useUI } from "../locales";
-import { useState, useEffect, FC } from "react";
-import { Box, Tooltip, IconButton } from "@chakra-ui/react";
+import { useState, useEffect, useCallback } from "react";
+import { Box, Tooltip, IconButton, IconButtonProps } from "@chakra-ui/react";
 import { FaBolt } from "react-icons/fa";
 import { localGetItem, localSetItem } from "@utils/storage";
 
-type Props = {
-    onAuto: () => void,
-    [key: string]: any
+export function useAutomaticTranslation(key: string, allowed: boolean) {
+    const [enabled, setEnabled] = useState<boolean>();
+    useEffect(() => {
+        const saved = localGetItem(key);
+        setEnabled(saved === null ? key !== "isauto" : saved === "true");
+    }, [key]);
+    const toggle = useCallback((value: boolean) => {
+        localSetItem(key, String(value));
+        setEnabled(value);
+    }, [key]);
+    return { enabled: !!enabled && allowed, toggle };
+}
+
+type Props = Omit<IconButtonProps, "aria-label"> & {
+    enabled: boolean, toggle: (value: boolean) => void
 };
 
-const initLocalStorage = () => {
-    const initial = localGetItem("isauto");
-    return initial ? initial === "true" : false;
-};
-
-const AutoTranslateButton: FC<Props> = ({ onAuto, googleDisabled, ...props }) => {
+export default function AutoTranslateButton({ enabled, toggle, ...props }: Props) {
     const { t } = useUI();
-    const [isAuto, setIsAuto] = useState(initLocalStorage);
-
-    useEffect(() => {
-        localSetItem("isauto", isAuto.toString());
-    }, [isAuto]);
-
-    useEffect(() => {
-        isAuto && onAuto();
-    }, [isAuto, onAuto]);
-
-    const hint = t(googleDisabled ? "Traduction automatique désactivée pour Google" :
-        isAuto ? "Désactiver la traduction automatique" : "Activer la traduction automatique");
-    return (
-        <Tooltip hasArrow label={hint}>
+    const hint = t(enabled ? "Désactiver la traduction automatique" : "Activer la traduction automatique");
+    return <Tooltip hasArrow label={hint + ". " + t("help.autoText")}>
         <Box w={props.w}>
-        <IconButton
-            aria-label={hint} aria-pressed={isAuto}
-            icon={<FaBolt />}
-            colorScheme="lingva"
-            variant={isAuto ? "solid" : "outline"}
-            onClick={() => setIsAuto(current => !current)}
-            {...props}
-        />
+            <IconButton aria-label={hint + ". " + t("help.autoText")} aria-pressed={enabled} icon={<FaBolt />} colorScheme="lingva"
+                variant={enabled ? "solid" : "outline"} onClick={() => toggle(!enabled)} {...props} />
         </Box>
-        </Tooltip>
-    );
-};
-
-export default AutoTranslateButton;
+    </Tooltip>;
+}

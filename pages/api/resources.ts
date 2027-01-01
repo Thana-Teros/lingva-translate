@@ -1,8 +1,10 @@
+import { tracker } from "@utils/transfer";
+import { admit } from "@utils/admission";
 import { execFile } from "child_process";
+import { invalidateAvailableLanguages } from "lingva-scraper";
 import { authorized, managerEnabled } from "@utils/engineSettings";
 import { promisify } from "util";
 import type { NextApiRequest, NextApiResponse } from "next";
-import { invalidateAvailableLanguages } from "lingva-scraper";
 
 const run = promisify(execFile);
 const python = "/app/venv/bin/python";
@@ -10,7 +12,9 @@ const script = "scripts/languages.py";
 let busy = "";
 let error = "";
 
+const transfer = tracker();
 export default async function resources(req: NextApiRequest, res: NextApiResponse) {
+    if (!admit(req, res)) return;
     res.setHeader("Cache-Control", "no-store");
     const token = process.env.LINGVA_ADMIN_TOKEN || "";
     const admin = req.method === "POST";
@@ -19,25 +23,33 @@ export default async function resources(req: NextApiRequest, res: NextApiRespons
         return res.status(403).json({ error: "Clé d’administration incorrecte." });
     if (!managerEnabled()) return res.json({ items: [], enabled: false });
     const { action, id } = req.body ?? {};
+    if (admin && action === "progress") return res.json(transfer.status());
+    if (admin && action === "storage") {
+        try {
+            const { stdout } = await run("python3", ["scripts/storage.py"], { timeout: 15000 });
+            return res.json(JSON.parse(stdout));
+        } catch { return res.status(503).end(); }
+    }
     if (!admin || action === "list") {
         try {
             const { stdout } = await run(python, [script, "list"], { timeout: 15000 });
             const inventory = JSON.parse(stdout);
             if (admin) return res.json({ ...inventory, busy, error, enabled: true });
+            if (busy.startsWith("nllb:")) res.setHeader("X-NLLB-Busy", "1");
             const items = inventory.items
                 .filter((item: { installed: boolean }) => item.installed === true)
                 .map(({ id, size }: { id: string, size: number }) => ({ id, size, installed: true }));
-            return res.json({ items, enabled: managerEnabled() && token.length >= 24 });
+            return res.json({ items, enabled: token.length >= 24 });
         } catch {
             return res.status(503).json({ error: "Inventaire indisponible sur ce serveur." });
         }
     }
-    if (typeof id !== "string" || !/^(dict:[a-z]+|model:[a-zA-Z_-]+:[a-zA-Z_-]+)$/.test(id) ||
+    if (typeof id !== "string" || !/^(dict:[a-z]+|nllb:3\.3b|model:[a-zA-Z_-]+:[a-zA-Z_-]+)$/.test(id) ||
         !["install", "remove"].includes(action)) return res.status(400).json({ error: "Commande invalide." });
     if (busy) return res.status(409).json({ error: "Une opération est déjà en cours." });
     busy = id;
     error = "";
-    void run(python, [script, action, id], { timeout: 7200000, maxBuffer: 8 * 1024 * 1024 })
+    void transfer.run(python, [script, action, id], 7200000)
         .catch(() => { error = "Échec de l’opération sur " + id + ". Vérifiez le réseau, le disque et les langues requises."; })
         .finally(() => { invalidateAvailableLanguages(); busy = ""; });
     return res.status(202).json({ busy });

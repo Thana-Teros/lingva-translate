@@ -231,12 +231,12 @@ it("recovers a whole translated sentence after an empty marker and an unmatched 
     expect(strFromU8((await unpack(result.data))[path])).toContain("<p>La <em>maison bleue</em> est près du <strong>fleuve</strong>.</p>");
 });
 
-it("counts the entire book beyond the preview and excludes markup", async () => {
+it("counts the entire book without building previews and excludes markup", async () => {
     const plan = epubPlan(book("<p>" + "Garden ".repeat(1000) + "</p>"));
-    expect(plan.original).toHaveLength(5000);
+    expect(plan).not.toHaveProperty("original");
     expect(plan.characters).toBeGreaterThan(6900);
     const result = await plan.translate("en", "fr", async s => s.replace(/Garden/g, "Potager"), jest.fn(), signal());
-    expect(result.preview).toHaveLength(5000);
+    expect(result).not.toHaveProperty("preview");
     expect(result.characters).toBeGreaterThan(plan.characters);
 });
 
@@ -246,5 +246,37 @@ it("does not reuse EPUB passages after changing models on the same engine", asyn
     await plan.translate("en", "fr", send, jest.fn(), signal(), "ollama");
     send.mockImplementation(async value => value === "Hello" ? "Salut" : value);
     const output = await plan.translate("en", "fr", send, jest.fn(), signal(), "ollama", { revision: 1 });
-    expect(output.preview).toContain("Salut");
+    expect(strFromU8((await unpack(output.data))[path])).toContain("Salut");
+});
+
+it("groups paragraphs with local markers and preserves the exact XHTML", async () => {
+    const body = '<p>Wait <em class="tone"><b>here</b></em> please.</p><p>Thank you.</p><code>skip</code>';
+    const plan = epubPlan(book(body), s => s.length);
+    const send = jest.fn(async (value: string) => value.replace("Wait", "Attendez").replace("here", "ici")
+        .replace("please", "merci").replace("Thank you", "Merci"));
+    const result = await plan.translate("en", "fr", send, jest.fn(), signal(), "custom", { chunkSize: 450 });
+    expect(send.mock.calls.some(([s]) => s.includes("Wait") && s.includes("Thank you"))).toBe(true);
+    expect(send.mock.calls.every(([s]) => !s.includes("class="))).toBe(true);
+    expect(strFromU8((await unpack(result.data))[path])).toContain(
+        '<p>Attendez <em class="tone"><b>ici</b></em> merci.</p><p>Merci.</p><code>skip</code>');
+});
+
+it("keeps oversized sentences whole across inline tags, preserving spaces on reassembly", async () => {
+    const first = "Dr. Jones " + "waited ".repeat(80) + "here.";
+    const body = "<p>" + first + "  He <b>left</b> early.</p>";
+    const plan = epubPlan(book(body), s => s.length);
+    const send = jest.fn(async (value: string) => value);
+    const result = await plan.translate("en", "fr", send, jest.fn(), signal(), "custom", { chunkSize: 450 });
+    expect(send.mock.calls.some(([s]) => s === first)).toBe(true);
+    expect(strFromU8((await unpack(result.data))[path])).toContain(body);
+});
+
+it("retries paragraphs separately when the API rejects corrupted markers", async () => {
+    const plan = epubPlan(book("<p>First.</p><p>Second.</p>"), s => s.length);
+    const result = await plan.translate("en", "fr", async value => {
+        if (value.includes("[[")) throw Error("EPUB_MARKERS");
+        return value.replace("First", "Premier").replace("Second", "Deuxième");
+    }, jest.fn(), signal(), "custom", { chunkSize: 450 });
+    expect(strFromU8((await unpack(result.data))[path])).toContain("<p>Premier.</p><p>Deuxième.</p>");
+    expect(result.fallback).toBe(1);
 });

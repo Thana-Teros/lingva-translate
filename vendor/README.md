@@ -1,7 +1,5 @@
-# Lingva Scraper dependency
+# Lingva Scraper
 
-`lingva-scraper-1.3.2.tgz` is the compiled npm package of [Thana-Teros/lingva-scraper](https://github.com/Thana-Teros/lingva-scraper), source commit `af02503c606ce48d86124b7f692c67e46bb1ff7f`. It is included to make Docker and Yarn installs reproducible without publishing a package to npm or requiring GitHub credentials.
+The local package is built from Thana-Teros/lingva-scraper at bf9b8360a893e04d60e4abea500e63953cb4ebdc with libretranslate.patch. Run yarn install --frozen-lockfile, yarn build, the provider tests and yarn pack in that checkout.
 
-SHA-256: `b99580bfe8578e59c34629f9fe8bb00b39c5c6bedc11d0b2cf105a0205ed1fbc`.
-
-To update, build the scraper using `yarn install --frozen-lockfile && yarn build`, run its provider tests, then `yarn pack` and update the local tarball reference in `package.json` and `yarn.lock`.
+SHA-256 fde295e0cbca3332b84fb958c5e9401ae4e11b2b2b570c022df87c329cff87ab

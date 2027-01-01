@@ -6,11 +6,9 @@ import { engineEnabled } from "./translationEngines";
 import { translationWithAudio } from "./translationResponse";
 
 export async function googleResponse(res: NextApiResponse, source: LangCode<"source">,
-    target: LangCode<"target">, text: string, confirmed: unknown, withDetails = false) {
+    target: LangCode<"target">, text: string, withDetails = false) {
     if (!engineEnabled("google-scraper"))
         return res.status(503).json({ error: "Google historique est désactivé sur ce serveur." });
-    if (confirmed !== true)
-        return res.status(403).json({ error: "Confirmez l’envoi du texte à Google." });
 
     const pieces = splitPassages(text, passageLimit("google-scraper"));
     let translation = "";

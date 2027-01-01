@@ -1,7 +1,8 @@
 import { NextApiHandler } from "next";
 import NextCors from "nextjs-cors";
 import { isValidCode, LanguageType, TranslationInfo, TranslationProviderError } from "lingva-scraper";
-import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
+import { getPronunciationAudio } from "@utils/speech";
+import { getEnrichedTranslation } from "lingva-scraper/dist/server";
 
 type Data = {
     translation: string,

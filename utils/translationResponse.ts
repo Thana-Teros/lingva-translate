@@ -1,5 +1,5 @@
 import { LangCode, LanguageType, replaceExceptedCode, TranslationResult } from "lingva-scraper";
-import { getPronunciationAudio } from "lingva-scraper/dist/server";
+import { getPronunciationAudio } from "./speech";
 
 export async function translationWithAudio(source: LangCode<"source">, target: LangCode<"target">,
     query: string, result: TranslationResult) {

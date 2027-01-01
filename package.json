@@ -18,18 +18,21 @@
     "@emotion/react": "^11",
     "@emotion/styled": "^11",
     "apollo-server-micro": "^2.25.2",
+    "cheerio": "^1.0.0-rc.11",
     "entities": "4.3.0",
     "fflate": "0.8.4",
     "framer-motion": "^6",
+    "gpt-tokenizer": "4.1.2",
     "graphql": "^15.8.0",
-    "lingva-scraper": "file:vendor/lingva-scraper-1.4.0-integration.1.tgz",
+    "lingva-scraper": "file:vendor/lingva-scraper-1.4.0-integration.2.tgz",
     "next": "12.1.6",
     "next-pwa": "^5.4.4",
     "nextjs-cors": "^2.1.0",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-hotkeys-hook": "^3.4.6",
-    "react-icons": "^4.4.0"
+    "react-icons": "^4.4.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@testing-library/cypress": "^8.0.3",

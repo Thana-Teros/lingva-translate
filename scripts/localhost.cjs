@@ -1,5 +1,5 @@
 // Loopback-only browser access to a trusted Lingva LAN instance.
-// Usage: node scripts/localhost.cjs http://192.168.1.10:8092
+// Usage: node scripts/localhost.cjs http://192.0.2.1:8092
 const http = require("node:http");
 const remote = new URL(process.argv[2]);
 if (remote.protocol !== "http:" || remote.pathname !== "/" || remote.username || remote.password ||

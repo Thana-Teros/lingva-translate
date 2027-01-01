@@ -10,7 +10,8 @@ import {
     languageList,
     LangCode
 } from "lingva-scraper";
-import { getEnrichedTranslation, getPronunciationAudio } from "lingva-scraper/dist/server";
+import { getPronunciationAudio } from "@utils/speech";
+import { getEnrichedTranslation } from "lingva-scraper/dist/server";
 
 export const typeDefs = gql`
     enum LangType {

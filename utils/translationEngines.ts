@@ -1,4 +1,5 @@
 import { translationProvider } from "lingva-scraper/dist/providers";
+import { switches } from "./featureSettings";
 import { engines } from "./engineSettings";
 
 export const offline = () => process.env.LINGVA_OFFLINE === "1";
@@ -10,7 +11,7 @@ export function availableEngines(): Record<string, string> {
         available.libretranslate = "LibreTranslate";
     if (offline()) return available;
     if (process.env.LINGVA_GOOGLE_API_KEY) available["google-cloud"] = "Google Cloud Translation";
-    if (configured === "google-scraper" || process.env.LINGVA_ENABLE_GOOGLE_SCRAPER === "1")
+    if (configured === "google-scraper" || switches()["google-scraper"])
         available["google-scraper"] = "Google Translate";
     for (const [id, config] of Object.entries(engines()))
         if (config.url && config.model) available[id] = config.model;
